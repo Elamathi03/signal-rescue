@@ -152,7 +152,7 @@ function resetGame() {
 
   score = 0;
   wave = 1;
-  signalProgress = 0;
+  signalProgress = 75;
   screenShake = 0;
   spawnTimer = 1.0;
   coreTimer = 3.0;
@@ -185,7 +185,7 @@ function togglePause() {
   }
 }
 
-function endGame(victory) {
+function endGame(victory, reason = '') {
   gameState = 'ended';
   hud.classList.add('hidden');
   endScreen.classList.remove('hidden');
@@ -198,8 +198,8 @@ function endGame(victory) {
   } else {
     endBadge.textContent = 'SIGNAL LOST';
     endBadge.className = 'badge danger';
-    endTitle.textContent = 'HULL DESTROYED';
-    endSubtitle.textContent = 'The sector anomalies overwhelmed your suit before rescue arrived.';
+    endTitle.textContent = 'MISSION FAILED';
+    endSubtitle.textContent = reason || 'The sector anomalies overwhelmed your suit before rescue arrived.';
   }
 
   finalScore.textContent = Math.floor(score);
@@ -415,10 +415,13 @@ function update(dt) {
     });
   }
 
+  // Signal strength gradually decreases while gameplay is active
+  signalProgress = Math.max(0, signalProgress - dt * 1.8);
+
   // Beacon charging when player is inside beacon radius
   const distToBeacon = Math.hypot(player.x - BEACON_POS.x, player.y - BEACON_POS.y);
   if (distToBeacon <= BEACON_RADIUS) {
-    signalProgress = Math.min(100, signalProgress + dt * 2.4);
+    signalProgress = Math.min(100, signalProgress + dt * 4.2);
     score += dt * 10;
   }
 
@@ -531,10 +534,10 @@ function update(dt) {
 
   updateHUD();
 
-  if (signalProgress >= 100) {
-    endGame(true);
+  if (signalProgress <= 0) {
+    endGame(false, 'Signal strength dropped to 0%. Connection to the rescue fleet was lost.');
   } else if (player.hp <= 0) {
-    endGame(false);
+    endGame(false, 'The sector anomalies overwhelmed your suit before rescue arrived.');
   }
 }
 
