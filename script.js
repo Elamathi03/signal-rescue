@@ -213,10 +213,10 @@ function initLevel2Obstacles() {
   ];
 
   movingBlockers = [
-    { x: BEACON_POS.x - 220, y: BEACON_POS.y - 120, w: 48, h: 24, axis: 'x', min: BEACON_POS.x - 280, max: BEACON_POS.x + 230, speed: 150, dir: 1 },
-    { x: BEACON_POS.x + 180, y: BEACON_POS.y + 110, w: 48, h: 24, axis: 'x', min: BEACON_POS.x - 240, max: BEACON_POS.x + 240, speed: 170, dir: -1 },
-    { x: BEACON_POS.x - 190, y: BEACON_POS.y - 200, w: 24, h: 48, axis: 'y', min: BEACON_POS.y - 260, max: BEACON_POS.y + 210, speed: 140, dir: 1 },
-    { x: BEACON_POS.x + 170, y: BEACON_POS.y + 150, w: 24, h: 48, axis: 'y', min: BEACON_POS.y - 240, max: BEACON_POS.y + 230, speed: 160, dir: -1 },
+    { x: BEACON_POS.x - 220, y: BEACON_POS.y - 120, w: 48, h: 24, axis: 'x', min: BEACON_POS.x - 280, max: BEACON_POS.x + 230, speed: 175, dir: 1 },
+    { x: BEACON_POS.x + 180, y: BEACON_POS.y + 110, w: 48, h: 24, axis: 'x', min: BEACON_POS.x - 240, max: BEACON_POS.x + 240, speed: 195, dir: -1 },
+    { x: BEACON_POS.x - 190, y: BEACON_POS.y - 200, w: 24, h: 48, axis: 'y', min: BEACON_POS.y - 260, max: BEACON_POS.y + 210, speed: 165, dir: 1 },
+    { x: BEACON_POS.x + 170, y: BEACON_POS.y + 150, w: 24, h: 48, axis: 'y', min: BEACON_POS.y - 240, max: BEACON_POS.y + 230, speed: 185, dir: -1 },
   ];
 }
 
@@ -471,13 +471,13 @@ function update(dt) {
   coreTimer -= dt;
   if (coreTimer <= 0) {
     const a = Math.random() * Math.PI * 2;
-    const minD = wave >= 2 ? 450 : 220;
-    const spanD = wave >= 2 ? 500 : 420;
+    const minD = wave >= 2 ? 360 : 220;
+    const spanD = wave >= 2 ? 420 : 420;
     const d = minD + Math.random() * spanD;
     const cx = Math.max(60, Math.min(WORLD_SIZE - 60, BEACON_POS.x + Math.cos(a) * d));
     const cy = Math.max(60, Math.min(WORLD_SIZE - 60, BEACON_POS.y + Math.sin(a) * d));
     spawnPickup(cx, cy);
-    coreTimer = 6.0;
+    coreTimer = wave >= 2 ? 5.0 : 6.0;
   }
 
   // Player movement
@@ -591,8 +591,8 @@ function update(dt) {
     });
   }
 
-  // Signal strength gradually decreases while gameplay is active (slower in Level 1 training)
-  const decayRate = wave === 1 ? 0.7 : 1.8;
+  // Signal strength gradually decreases while gameplay is active (slower in Level 1, faster in Level 2+)
+  const decayRate = wave === 1 ? 0.7 : 2.4;
   signalProgress = Math.max(0, signalProgress - dt * decayRate);
 
   // Award points for maintaining signal strength
