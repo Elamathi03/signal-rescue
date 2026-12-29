@@ -129,6 +129,7 @@ let spawnTimer = 0;
 let inventory = { battery: 0, energy: 0, repair: 0 };
 const COLLECT_RADIUS = 65;
 const LEVEL1_TARGET = 3;
+const LEVEL2_TARGET = 5;
 let coreTimer = 0;
 let waveTimer = 0;
 let towerInteractCooldown = 0;
@@ -246,13 +247,14 @@ function togglePause() {
 function endGame(victory, reason = '') {
   gameState = 'ended';
   hud.classList.add('hidden');
+  trainingBanner.classList.add('hidden');
   endScreen.classList.remove('hidden');
 
   if (victory) {
     endBadge.textContent = 'RESCUE CONFIRMED';
     endBadge.className = 'badge victory';
-    endTitle.textContent = 'SIGNAL TRANSMITTED';
-    endSubtitle.textContent = 'Extraction fleet locked onto your coordinates. You survived!';
+    endTitle.textContent = 'VICTORY — SIGNAL RESCUED';
+    endSubtitle.textContent = reason || 'Extraction fleet locked onto your coordinates. You survived!';
   } else {
     endBadge.textContent = 'SIGNAL LOST';
     endBadge.className = 'badge danger';
@@ -451,6 +453,18 @@ function update(dt) {
     levelCompleteScreen.classList.remove('hidden');
     updateHUD();
     return;
+  } else if (wave === 2) {
+    if (totalCollected >= LEVEL1_TARGET + LEVEL2_TARGET && waveTimer > 0 && signalProgress > 0) {
+      score += Math.floor(waveTimer * 5);
+      updateHUD();
+      endGame(true, 'Level 2 objectives completed before the timer expired! Rescue fleet locked onto your signal.');
+      return;
+    }
+    waveTimer -= dt;
+    if (waveTimer <= 0) {
+      endGame(false, 'Level 2 timer expired before all objectives were completed.');
+      return;
+    }
   } else {
     waveTimer -= dt;
     if (waveTimer <= 0) {
