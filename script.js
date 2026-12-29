@@ -619,16 +619,59 @@ function draw() {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Beacon Tower
-  ctx.fillStyle = '#22c55e';
+  // Signal Tower at center
+  const bx = BEACON_POS.x;
+  const by = BEACON_POS.y;
+
+  // Animated expanding signal waves from antenna
+  for (let i = 0; i < 3; i++) {
+    const waveProgress = (beaconPulse * 0.22 + i / 3) % 1;
+    const waveRadius = 18 + waveProgress * (BEACON_RADIUS - 18);
+    const waveAlpha = (1 - waveProgress) * 0.55;
+    ctx.strokeStyle = `rgba(74, 222, 128, ${waveAlpha})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(bx, by - 26, waveRadius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Tower base platform
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(BEACON_POS.x, BEACON_POS.y, 16, 0, Math.PI * 2);
+  ctx.arc(bx, by + 6, 22, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#86efac';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(BEACON_POS.x, BEACON_POS.y, 26 + Math.sin(beaconPulse * 2) * 4, 0, Math.PI * 2);
   ctx.stroke();
+
+  // Tower lattice mast
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.moveTo(bx - 12, by + 6);
+  ctx.lineTo(bx + 12, by + 6);
+  ctx.lineTo(bx + 4, by - 24);
+  ctx.lineTo(bx - 4, by - 24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Glowing antenna tip
+  const glowRadius = 10 + Math.sin(beaconPulse * 3) * 3;
+  const grad = ctx.createRadialGradient(bx, by - 28, 2, bx, by - 28, glowRadius * 2.2);
+  grad.addColorStop(0, 'rgba(134, 239, 172, 0.95)');
+  grad.addColorStop(0.5, 'rgba(34, 197, 94, 0.45)');
+  grad.addColorStop(1, 'rgba(34, 197, 94, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(bx, by - 28, glowRadius * 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#86efac';
+  ctx.beginPath();
+  ctx.arc(bx, by - 28, 5, 0, Math.PI * 2);
+  ctx.fill();
 
   // Pickups
   for (const p of pickups) {
