@@ -12,6 +12,7 @@ const waveText = document.getElementById('wave-text');
 const scoreText = document.getElementById('score-text');
 
 const startScreen = document.getElementById('start-screen');
+const controlsScreen = document.getElementById('controls-screen');
 const pauseScreen = document.getElementById('pause-screen');
 const endScreen = document.getElementById('end-screen');
 const endBadge = document.getElementById('end-badge');
@@ -22,6 +23,14 @@ const finalWave = document.getElementById('final-wave');
 const finalSignal = document.getElementById('final-signal');
 
 document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('controls-btn').addEventListener('click', () => {
+  startScreen.classList.add('hidden');
+  controlsScreen.classList.remove('hidden');
+});
+document.getElementById('controls-back-btn').addEventListener('click', () => {
+  controlsScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+});
 document.getElementById('resume-btn').addEventListener('click', togglePause);
 document.getElementById('restart-btn').addEventListener('click', startGame);
 
@@ -686,15 +695,61 @@ function draw() {
   }
 }
 
+let menuTime = 0;
+const menuStars = Array.from({ length: 90 }, () => ({
+  x: Math.random() * LOGICAL_WIDTH,
+  y: Math.random() * LOGICAL_HEIGHT,
+  r: Math.random() * 1.8 + 0.5,
+  speed: Math.random() * 18 + 8,
+  alpha: Math.random() * 0.55 + 0.2,
+}));
+
+function drawMenuBackground(dt) {
+  menuTime += dt;
+  ctx.fillStyle = '#070b12';
+  ctx.fillRect(0, 0, width, height);
+
+  // Drifting stars
+  for (const s of menuStars) {
+    s.y += s.speed * dt;
+    if (s.y > LOGICAL_HEIGHT) {
+      s.y = 0;
+      s.x = Math.random() * LOGICAL_WIDTH;
+    }
+    ctx.fillStyle = `rgba(148, 163, 184, ${s.alpha})`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Pulsing signal rings
+  for (let i = 0; i < 3; i++) {
+    const progress = ((menuTime * 0.28 + i / 3) % 1);
+    const radius = 40 + progress * 420;
+    const alpha = (1 - progress) * 0.22;
+    ctx.strokeStyle = `rgba(56, 189, 248, ${alpha})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(width / 2, height / 2, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
 function loop(timestamp) {
-  if (gameState !== 'playing') return;
-  const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+  const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
   lastTime = timestamp;
 
-  update(dt);
-  draw();
-
   if (gameState === 'playing') {
+    update(dt);
+    draw();
+  } else if (gameState === 'start') {
+    drawMenuBackground(dt);
+  }
+
+  if (gameState === 'playing' || gameState === 'start') {
     requestAnimationFrame(loop);
   }
 }
+
+lastTime = performance.now();
+requestAnimationFrame(loop);
