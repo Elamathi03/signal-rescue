@@ -121,6 +121,7 @@ let stars = [];
 let spawnTimer = 0;
 let inventory = { battery: 0, energy: 0, repair: 0 };
 const COLLECT_RADIUS = 65;
+const LEVEL1_TARGET = 3;
 let coreTimer = 0;
 let waveTimer = 0;
 let towerInteractCooldown = 0;
@@ -399,11 +400,19 @@ function update(dt) {
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
   if (towerInteractCooldown > 0) towerInteractCooldown = Math.max(0, towerInteractCooldown - dt);
 
-  // Wave progression
-  waveTimer -= dt;
-  if (waveTimer <= 0) {
-    wave += 1;
+  // Wave / Level progression
+  const totalCollected = inventory.battery + inventory.energy + inventory.repair;
+  if (wave === 1 && totalCollected >= LEVEL1_TARGET && signalProgress > 0) {
+    wave = 2;
     waveTimer = 25;
+    score += 150;
+    spawnParticles(player.x, player.y, '#4ade80', 24, 200);
+  } else {
+    waveTimer -= dt;
+    if (waveTimer <= 0) {
+      wave += 1;
+      waveTimer = 25;
+    }
   }
 
   // Spawn enemies
@@ -640,6 +649,13 @@ function updateHUD() {
   const mins = String(Math.floor(displayTime / 60)).padStart(2, '0');
   const secs = String(Math.floor(displayTime % 60)).padStart(2, '0');
   timerText.textContent = `${mins}:${secs}`;
+  const totalCollected = inventory.battery + inventory.energy + inventory.repair;
+  trainingBanner.innerHTML =
+    `<strong>TRAINING (LEVEL 1):</strong> ` +
+    `<span>Materials: <strong>${Math.min(totalCollected, LEVEL1_TARGET)}/${LEVEL1_TARGET}</strong></span> • ` +
+    `<span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move</span> • ` +
+    `<span><kbd>Space</kbd> Collect</span> • ` +
+    `<span><kbd>E</kbd> Restore Signal</span>`;
   trainingBanner.classList.toggle('hidden', gameState !== 'playing' || wave !== 1);
   scoreText.textContent = Math.floor(score);
   invBatteryText.textContent = inventory.battery;
