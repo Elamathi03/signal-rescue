@@ -1,3 +1,73 @@
+// Web Audio Sound Effects
+let audioCtx = null;
+function playSound(type) {
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'shoot') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(180, now + 0.08);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } else if (type === 'collect') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else if (type === 'restore') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(330, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.25);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    } else if (type === 'hit') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.18);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    } else if (type === 'victory') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(554, now + 0.1);
+      osc.frequency.setValueAtTime(659, now + 0.2);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.start(now);
+      osc.stop(now + 0.45);
+    } else if (type === 'gameover') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(70, now + 0.4);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      osc.start(now);
+      osc.stop(now + 0.4);
+    }
+  } catch (_) {
+    // Ignore audio errors if blocked by browser policy
+  }
+}
+
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
@@ -122,6 +192,7 @@ let enemyBullets = [];
 let enemies = [];
 let pickups = [];
 let particles = [];
+let floatingTexts = [];
 let stars = [];
 let obstacles = [];
 let movingBlockers = [];
@@ -177,6 +248,7 @@ function resetGame() {
   enemies = [];
   pickups = [];
   particles = [];
+  floatingTexts = [];
   obstacles = [];
   movingBlockers = [];
 
@@ -265,11 +337,13 @@ function endGame(victory, reason = '') {
   endScreen.classList.remove('hidden');
 
   if (victory) {
+    playSound('victory');
     endBadge.textContent = 'RESCUE CONFIRMED';
     endBadge.className = 'badge victory';
     endTitle.textContent = 'VICTORY — SIGNAL RESCUED';
     endSubtitle.textContent = reason || 'Extraction fleet locked onto your coordinates. You survived!';
   } else {
+    playSound('gameover');
     endBadge.textContent = 'SIGNAL LOST';
     endBadge.className = 'badge danger';
     endTitle.textContent = 'MISSION FAILED';
@@ -279,6 +353,10 @@ function endGame(victory, reason = '') {
   finalScore.textContent = Math.floor(score);
   finalWave.textContent = wave;
   finalSignal.textContent = `${Math.floor(signalProgress)}%`;
+}
+
+function spawnFloatingText(x, y, text, color = '#e2e8f0') {
+  floatingTexts.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
 }
 
 function isCollidingCircle(ax, ay, ar, bx, by, br) {
@@ -295,15 +373,19 @@ function collectNearbyMaterials() {
         signalProgress = Math.min(100, signalProgress + 12);
         score += 80;
         spawnParticles(p.x, p.y, '#facc15', 14, 150);
+        spawnFloatingText(p.x, p.y - 12, '+12% SIGNAL', '#facc15');
       } else if (p.type === 'repair') {
         player.hp = Math.min(player.maxHp, player.hp + 25);
         score += 60;
         spawnParticles(p.x, p.y, '#fb923c', 12, 130);
+        spawnFloatingText(p.x, p.y - 12, '+25 HULL', '#fb923c');
       } else if (p.type === 'energy') {
         player.overdrive = 6;
         score += 60;
         spawnParticles(p.x, p.y, '#38bdf8', 14, 150);
+        spawnFloatingText(p.x, p.y - 12, 'OVERDRIVE!', '#38bdf8');
       }
+      playSound('collect');
       pickups.splice(i, 1);
       collected = true;
     }
@@ -319,6 +401,8 @@ function tryRestoreSignal() {
     score += 50;
     towerInteractCooldown = 1.2;
     spawnParticles(BEACON_POS.x, BEACON_POS.y - 20, '#4ade80', 18, 170);
+    spawnFloatingText(BEACON_POS.x, BEACON_POS.y - 45, '+20% SIGNAL', '#4ade80');
+    playSound('restore');
     updateHUD();
   }
 }
@@ -718,13 +802,19 @@ function update(dt) {
     }
   }
 
-  // Update particles
+  // Update particles & floating texts
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
     pt.x += pt.vx * dt;
     pt.y += pt.vy * dt;
     pt.life -= dt;
     if (pt.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
   }
 
   updateHUD();
@@ -1062,6 +1152,16 @@ function draw() {
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
     ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Floating collection / status text
+  ctx.font = 'bold 13px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  for (const ft of floatingTexts) {
+    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
   }
   ctx.globalAlpha = 1;
 
