@@ -167,6 +167,7 @@ function resetGame() {
     dashDir: { x: 0, y: 0 },
     invuln: 0,
     overdrive: 0,
+    slowTimer: 0,
   };
 
   bullets = [];
@@ -483,6 +484,7 @@ function update(dt) {
   if (player.invuln > 0) player.invuln -= dt;
   if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
   if (player.overdrive > 0) player.overdrive -= dt;
+  if (player.slowTimer > 0) player.slowTimer -= dt;
 
   if (player.dashTime > 0) {
     player.dashTime -= dt;
@@ -501,8 +503,9 @@ function update(dt) {
 
     if (mx !== 0 || my !== 0) {
       const len = Math.hypot(mx, my);
-      const targetVx = (mx / len) * player.speed;
-      const targetVy = (my / len) * player.speed;
+      const effectiveSpeed = player.slowTimer > 0 ? player.speed * 0.45 : player.speed;
+      const targetVx = (mx / len) * effectiveSpeed;
+      const targetVy = (my / len) * effectiveSpeed;
       player.vx += (targetVx - player.vx) * Math.min(1, (accel / player.speed) * dt);
       player.vy += (targetVy - player.vy) * Math.min(1, (accel / player.speed) * dt);
     } else {
@@ -559,6 +562,11 @@ function update(dt) {
       const ny = dist > 0.001 ? dy / dist : -1;
       player.x += nx * overlap;
       player.y += ny * overlap;
+      if (movingBlockers.includes(ob) && player.slowTimer <= 0) {
+        player.slowTimer = 1.8;
+        screenShake = 8;
+        spawnParticles(player.x, player.y, '#fbbf24', 14, 160);
+      }
     }
   }
 
@@ -1048,8 +1056,8 @@ function draw() {
   // Main suit body
   ctx.fillStyle = primaryColor;
   ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = player.slowTimer > 0 ? '#fbbf24' : '#e2e8f0';
+  ctx.lineWidth = player.slowTimer > 0 ? 3 : 2;
   ctx.strokeRect(-pw / 2, -ph / 2, pw, ph);
 
   // Helmet / visor facing aim direction
