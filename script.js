@@ -125,9 +125,11 @@ function resetGame() {
   player = {
     x: BEACON_POS.x,
     y: BEACON_POS.y + 80,
+    width: 28,
+    height: 28,
     vx: 0,
     vy: 0,
-    radius: 16,
+    radius: 14,
     speed: 270,
     hp: 100,
     maxHp: 100,
@@ -354,15 +356,43 @@ function update(dt) {
     if (keys['s'] || keys['arrowdown']) my += 1;
     if (keys['a'] || keys['arrowleft']) mx -= 1;
     if (keys['d'] || keys['arrowright']) mx += 1;
+
+    const accel = 1800;
+    const friction = 10;
+
     if (mx !== 0 || my !== 0) {
       const len = Math.hypot(mx, my);
-      player.x += (mx / len) * player.speed * dt;
-      player.y += (my / len) * player.speed * dt;
+      const targetVx = (mx / len) * player.speed;
+      const targetVy = (my / len) * player.speed;
+      player.vx += (targetVx - player.vx) * Math.min(1, (accel / player.speed) * dt);
+      player.vy += (targetVy - player.vy) * Math.min(1, (accel / player.speed) * dt);
+    } else {
+      player.vx -= player.vx * Math.min(1, friction * dt);
+      player.vy -= player.vy * Math.min(1, friction * dt);
+      if (Math.abs(player.vx) < 1) player.vx = 0;
+      if (Math.abs(player.vy) < 1) player.vy = 0;
     }
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
   }
 
-  player.x = Math.max(player.radius, Math.min(WORLD_SIZE - player.radius, player.x));
-  player.y = Math.max(player.radius, Math.min(WORLD_SIZE - player.radius, player.y));
+  const halfW = player.width / 2;
+  const halfH = player.height / 2;
+  if (player.x < halfW) {
+    player.x = halfW;
+    player.vx = 0;
+  } else if (player.x > WORLD_SIZE - halfW) {
+    player.x = WORLD_SIZE - halfW;
+    player.vx = 0;
+  }
+  if (player.y < halfH) {
+    player.y = halfH;
+    player.vy = 0;
+  } else if (player.y > WORLD_SIZE - halfH) {
+    player.y = WORLD_SIZE - halfH;
+    player.vy = 0;
+  }
 
   // Aim toward mouse in world space
   const camX = player.x - width / 2;
@@ -655,21 +685,41 @@ function draw() {
   }
   ctx.globalAlpha = 1;
 
-  // Player
+  // Player (2D character using canvas shapes)
   ctx.save();
   ctx.translate(player.x, player.y);
   ctx.rotate(player.angle);
   if (player.invuln > 0 && Math.floor(player.invuln * 20) % 2 === 0) {
     ctx.globalAlpha = 0.45;
   }
-  ctx.fillStyle = player.overdrive > 0 ? '#fde047' : '#38bdf8';
+
+  const pw = player.width;
+  const ph = player.height;
+  const primaryColor = player.overdrive > 0 ? '#fde047' : '#38bdf8';
+
+  // Backpack / thruster unit
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(-pw / 2 - 4, -ph / 3, 6, (ph * 2) / 3);
+
+  // Main suit body
+  ctx.fillStyle = primaryColor;
+  ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-pw / 2, -ph / 2, pw, ph);
+
+  // Helmet / visor facing aim direction
+  ctx.fillStyle = '#0f172a';
   ctx.beginPath();
-  ctx.moveTo(20, 0);
-  ctx.lineTo(-14, -12);
-  ctx.lineTo(-8, 0);
-  ctx.lineTo(-14, 12);
-  ctx.closePath();
+  ctx.arc(4, 0, pw * 0.28, 0, Math.PI * 2);
   ctx.fill();
+
+  // Visor highlight
+  ctx.fillStyle = '#bae6fd';
+  ctx.beginPath();
+  ctx.arc(6, -2, pw * 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.restore();
 
   ctx.restore();
