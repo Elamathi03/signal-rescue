@@ -122,6 +122,7 @@ let enemies = [];
 let pickups = [];
 let particles = [];
 let stars = [];
+let obstacles = [];
 
 let spawnTimer = 0;
 let inventory = { battery: 0, energy: 0, repair: 0 };
@@ -172,6 +173,7 @@ function resetGame() {
   enemies = [];
   pickups = [];
   particles = [];
+  obstacles = [];
 
   score = 0;
   wave = 1;
@@ -197,9 +199,21 @@ function startGame() {
   requestAnimationFrame(loop);
 }
 
+function initLevel2Obstacles() {
+  obstacles = [
+    { x: BEACON_POS.x - 320, y: BEACON_POS.y - 220, w: 90, h: 45 },
+    { x: BEACON_POS.x + 230, y: BEACON_POS.y - 240, w: 80, h: 80 },
+    { x: BEACON_POS.x - 340, y: BEACON_POS.y + 180, w: 75, h: 95 },
+    { x: BEACON_POS.x + 250, y: BEACON_POS.y + 170, w: 100, h: 50 },
+    { x: BEACON_POS.x - 45, y: BEACON_POS.y - 380, w: 90, h: 40 },
+    { x: BEACON_POS.x - 45, y: BEACON_POS.y + 340, w: 90, h: 40 },
+  ];
+}
+
 function startNextLevel() {
   wave = 2;
   waveTimer = 25;
+  initLevel2Obstacles();
   levelCompleteScreen.classList.add('hidden');
   gameState = 'playing';
   lastTime = performance.now();
@@ -443,11 +457,13 @@ function update(dt) {
     spawnTimer = Math.max(0.45, 1.8 - wave * 0.14);
   }
 
-  // Spawn collectible materials around the map
+  // Spawn collectible materials around the map (farther & more challenging in Level 2+)
   coreTimer -= dt;
   if (coreTimer <= 0) {
     const a = Math.random() * Math.PI * 2;
-    const d = 220 + Math.random() * 480;
+    const minD = wave >= 2 ? 450 : 220;
+    const spanD = wave >= 2 ? 500 : 420;
+    const d = minD + Math.random() * spanD;
     const cx = Math.max(60, Math.min(WORLD_SIZE - 60, BEACON_POS.x + Math.cos(a) * d));
     const cy = Math.max(60, Math.min(WORLD_SIZE - 60, BEACON_POS.y + Math.sin(a) * d));
     spawnPickup(cx, cy);
@@ -506,6 +522,22 @@ function update(dt) {
   } else if (player.y > WORLD_SIZE - halfH) {
     player.y = WORLD_SIZE - halfH;
     player.vy = 0;
+  }
+
+  // Player collision with Level 2+ obstacles
+  for (const ob of obstacles) {
+    const closestX = Math.max(ob.x, Math.min(player.x, ob.x + ob.w));
+    const closestY = Math.max(ob.y, Math.min(player.y, ob.y + ob.h));
+    const dx = player.x - closestX;
+    const dy = player.y - closestY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < player.radius) {
+      const overlap = player.radius - dist;
+      const nx = dist > 0.001 ? dx / dist : 0;
+      const ny = dist > 0.001 ? dy / dist : -1;
+      player.x += nx * overlap;
+      player.y += ny * overlap;
+    }
   }
 
   // Aim toward mouse in world space
@@ -684,7 +716,7 @@ function updateHUD() {
 }
 
 function draw() {
-  ctx.fillStyle = '#070b12';
+  ctx.fillStyle = wave >= 2 ? '#03050a' : '#070b12';
   ctx.fillRect(0, 0, width, height);
 
   ctx.save();
@@ -727,6 +759,15 @@ function draw() {
   ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
   ctx.lineWidth = 4;
   ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+  // Level 2+ Obstacles
+  for (const ob of obstacles) {
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+  }
 
   // Rescue Beacon Zone
   const pulseR = BEACON_RADIUS + Math.sin(beaconPulse) * 6;
@@ -978,6 +1019,22 @@ function draw() {
   ctx.restore();
 
   ctx.restore();
+
+  // Darker vignette in Level 2+
+  if (wave >= 2) {
+    const vig = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      height * 0.22,
+      width / 2,
+      height / 2,
+      width * 0.7
+    );
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, 'rgba(0, 0, 0, 0.62)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, width, height);
+  }
 
   // Beacon direction indicator when off-screen
   const dx = BEACON_POS.x - player.x;
