@@ -9,8 +9,10 @@ const dashBar = document.getElementById('dash-bar');
 const signalBar = document.getElementById('signal-bar');
 const signalText = document.getElementById('signal-text');
 const waveText = document.getElementById('wave-text');
+const timerLabel = document.getElementById('timer-label');
 const timerText = document.getElementById('timer-text');
 const scoreText = document.getElementById('score-text');
+const trainingBanner = document.getElementById('training-banner');
 const invBatteryText = document.getElementById('inv-battery');
 const invEnergyText = document.getElementById('inv-energy');
 const invRepairText = document.getElementById('inv-repair');
@@ -498,8 +500,9 @@ function update(dt) {
     });
   }
 
-  // Signal strength gradually decreases while gameplay is active
-  signalProgress = Math.max(0, signalProgress - dt * 1.8);
+  // Signal strength gradually decreases while gameplay is active (slower in Level 1 training)
+  const decayRate = wave === 1 ? 0.7 : 1.8;
+  signalProgress = Math.max(0, signalProgress - dt * decayRate);
 
   // Award points for maintaining signal strength
   if (signalProgress > 0) {
@@ -632,9 +635,12 @@ function updateHUD() {
   signalText.textContent = `${Math.floor(signalProgress)}%`;
 
   waveText.textContent = wave;
-  const mins = String(Math.floor(elapsedTime / 60)).padStart(2, '0');
-  const secs = String(Math.floor(elapsedTime % 60)).padStart(2, '0');
+  const displayTime = wave === 1 ? Math.max(0, waveTimer) : elapsedTime;
+  timerLabel.textContent = wave === 1 ? 'TRAINING' : 'TIME';
+  const mins = String(Math.floor(displayTime / 60)).padStart(2, '0');
+  const secs = String(Math.floor(displayTime % 60)).padStart(2, '0');
   timerText.textContent = `${mins}:${secs}`;
+  trainingBanner.classList.toggle('hidden', gameState !== 'playing' || wave !== 1);
   scoreText.textContent = Math.floor(score);
   invBatteryText.textContent = inventory.battery;
   invEnergyText.textContent = inventory.energy;
