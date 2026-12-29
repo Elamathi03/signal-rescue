@@ -25,19 +25,17 @@ document.getElementById('start-btn').addEventListener('click', startGame);
 document.getElementById('resume-btn').addEventListener('click', togglePause);
 document.getElementById('restart-btn').addEventListener('click', startGame);
 
-// World & Camera
+// World & Camera (fixed logical canvas dimensions)
+const LOGICAL_WIDTH = 1280;
+const LOGICAL_HEIGHT = 720;
 const WORLD_SIZE = 2400;
 const BEACON_POS = { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2 };
 const BEACON_RADIUS = 170;
 
-let width = 0;
-let height = 0;
-function resize() {
-  width = canvas.width = window.innerWidth;
-  height = canvas.height = window.innerHeight;
-}
-window.addEventListener('resize', resize);
-resize();
+const width = LOGICAL_WIDTH;
+const height = LOGICAL_HEIGHT;
+canvas.width = LOGICAL_WIDTH;
+canvas.height = LOGICAL_HEIGHT;
 
 // Input State
 const keys = {};
@@ -45,6 +43,9 @@ const mouse = { x: width / 2, y: height / 2, down: false };
 
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+    e.preventDefault();
+  }
   keys[k] = true;
   if (k === 'p' && (gameState === 'playing' || gameState === 'paused')) {
     togglePause();
@@ -59,8 +60,15 @@ window.addEventListener('keyup', (e) => {
 });
 
 canvas.addEventListener('mousemove', (e) => {
-  mouse.x = e.clientX;
-  mouse.y = e.clientY;
+  const rect = canvas.getBoundingClientRect();
+  const scale = Math.min(rect.width / LOGICAL_WIDTH, rect.height / LOGICAL_HEIGHT);
+  const renderedWidth = LOGICAL_WIDTH * scale;
+  const renderedHeight = LOGICAL_HEIGHT * scale;
+  const offsetX = rect.left + (rect.width - renderedWidth) / 2;
+  const offsetY = rect.top + (rect.height - renderedHeight) / 2;
+
+  mouse.x = Math.max(0, Math.min(LOGICAL_WIDTH, (e.clientX - offsetX) / scale));
+  mouse.y = Math.max(0, Math.min(LOGICAL_HEIGHT, (e.clientY - offsetY) / scale));
 });
 
 canvas.addEventListener('mousedown', () => {
