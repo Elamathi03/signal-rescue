@@ -123,6 +123,7 @@ let pickups = [];
 let particles = [];
 let stars = [];
 let obstacles = [];
+let movingBlockers = [];
 
 let spawnTimer = 0;
 let inventory = { battery: 0, energy: 0, repair: 0 };
@@ -174,6 +175,7 @@ function resetGame() {
   pickups = [];
   particles = [];
   obstacles = [];
+  movingBlockers = [];
 
   score = 0;
   wave = 1;
@@ -207,6 +209,13 @@ function initLevel2Obstacles() {
     { x: BEACON_POS.x + 250, y: BEACON_POS.y + 170, w: 100, h: 50 },
     { x: BEACON_POS.x - 45, y: BEACON_POS.y - 380, w: 90, h: 40 },
     { x: BEACON_POS.x - 45, y: BEACON_POS.y + 340, w: 90, h: 40 },
+  ];
+
+  movingBlockers = [
+    { x: BEACON_POS.x - 220, y: BEACON_POS.y - 120, w: 48, h: 24, axis: 'x', min: BEACON_POS.x - 280, max: BEACON_POS.x + 230, speed: 150, dir: 1 },
+    { x: BEACON_POS.x + 180, y: BEACON_POS.y + 110, w: 48, h: 24, axis: 'x', min: BEACON_POS.x - 240, max: BEACON_POS.x + 240, speed: 170, dir: -1 },
+    { x: BEACON_POS.x - 190, y: BEACON_POS.y - 200, w: 24, h: 48, axis: 'y', min: BEACON_POS.y - 260, max: BEACON_POS.y + 210, speed: 140, dir: 1 },
+    { x: BEACON_POS.x + 170, y: BEACON_POS.y + 150, w: 24, h: 48, axis: 'y', min: BEACON_POS.y - 240, max: BEACON_POS.y + 230, speed: 160, dir: -1 },
   ];
 }
 
@@ -524,8 +533,21 @@ function update(dt) {
     player.vy = 0;
   }
 
-  // Player collision with Level 2+ obstacles
-  for (const ob of obstacles) {
+  // Player collision with Level 2+ obstacles & moving blockers
+  for (const mb of movingBlockers) {
+    if (mb.axis === 'x') {
+      mb.x += mb.speed * mb.dir * dt;
+      if (mb.x <= mb.min) { mb.x = mb.min; mb.dir = 1; }
+      if (mb.x >= mb.max) { mb.x = mb.max; mb.dir = -1; }
+    } else {
+      mb.y += mb.speed * mb.dir * dt;
+      if (mb.y <= mb.min) { mb.y = mb.min; mb.dir = 1; }
+      if (mb.y >= mb.max) { mb.y = mb.max; mb.dir = -1; }
+    }
+  }
+
+  const allBlockers = obstacles.concat(movingBlockers);
+  for (const ob of allBlockers) {
     const closestX = Math.max(ob.x, Math.min(player.x, ob.x + ob.w));
     const closestY = Math.max(ob.y, Math.min(player.y, ob.y + ob.h));
     const dx = player.x - closestX;
@@ -767,6 +789,32 @@ function draw() {
     ctx.strokeStyle = '#334155';
     ctx.lineWidth = 2;
     ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+  }
+
+  // Moving Blockers with patrol tracks & warning colors
+  for (const mb of movingBlockers) {
+    // Dashed patrol path
+    ctx.save();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    if (mb.axis === 'x') {
+      ctx.moveTo(mb.min + mb.w / 2, mb.y + mb.h / 2);
+      ctx.lineTo(mb.max + mb.w / 2, mb.y + mb.h / 2);
+    } else {
+      ctx.moveTo(mb.x + mb.w / 2, mb.min + mb.h / 2);
+      ctx.lineTo(mb.x + mb.w / 2, mb.max + mb.h / 2);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Warning blocker body
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(mb.x, mb.y, mb.w, mb.h);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(mb.x, mb.y, mb.w, mb.h);
   }
 
   // Rescue Beacon Zone
