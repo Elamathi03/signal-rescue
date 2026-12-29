@@ -315,15 +315,15 @@ function spawnEnemy() {
 }
 
 function spawnPickup(x, y, forcedType = null) {
-  const types = ['core', 'core', 'medkit', 'overdrive'];
+  const types = ['battery', 'battery', 'energy', 'repair'];
   const type = forcedType || types[Math.floor(Math.random() * types.length)];
   pickups.push({
     x,
     y,
     type,
-    radius: 12,
+    radius: 13,
     bob: Math.random() * Math.PI * 2,
-    life: 20,
+    life: 22,
   });
 }
 
@@ -347,15 +347,15 @@ function update(dt) {
     spawnTimer = Math.max(0.45, 1.8 - wave * 0.14);
   }
 
-  // Spawn Signal Cores around the map
+  // Spawn collectible materials around the map
   coreTimer -= dt;
   if (coreTimer <= 0) {
     const a = Math.random() * Math.PI * 2;
     const d = 220 + Math.random() * 480;
     const cx = Math.max(60, Math.min(WORLD_SIZE - 60, BEACON_POS.x + Math.cos(a) * d));
     const cy = Math.max(60, Math.min(WORLD_SIZE - 60, BEACON_POS.y + Math.sin(a) * d));
-    spawnPickup(cx, cy, 'core');
-    coreTimer = 6.5;
+    spawnPickup(cx, cy);
+    coreTimer = 6.0;
   }
 
   // Player movement
@@ -526,15 +526,17 @@ function update(dt) {
       continue;
     }
     if (Math.hypot(p.x - player.x, p.y - player.y) < player.radius + p.radius + 6) {
-      if (p.type === 'core') {
-        signalProgress = Math.min(100, signalProgress + 7);
-        score += 100;
-        spawnParticles(p.x, p.y, '#22c55e', 14, 150);
-      } else if (p.type === 'medkit') {
+      if (p.type === 'battery') {
+        signalProgress = Math.min(100, signalProgress + 12);
+        score += 80;
+        spawnParticles(p.x, p.y, '#facc15', 14, 150);
+      } else if (p.type === 'repair') {
         player.hp = Math.min(player.maxHp, player.hp + 25);
-        spawnParticles(p.x, p.y, '#ef4444', 12, 130);
-      } else if (p.type === 'overdrive') {
+        score += 60;
+        spawnParticles(p.x, p.y, '#fb923c', 12, 130);
+      } else if (p.type === 'energy') {
         player.overdrive = 6;
+        score += 60;
         spawnParticles(p.x, p.y, '#38bdf8', 14, 150);
       }
       pickups.splice(i, 1);
@@ -715,16 +717,75 @@ function draw() {
     ctx.fillText(promptText, bx, py + 2);
   }
 
-  // Pickups
+  // Collectible Materials (Batteries, Energy Cells, Repair Parts)
   for (const p of pickups) {
-    const yOff = Math.sin(p.bob) * 4;
-    ctx.fillStyle = p.type === 'core' ? '#22c55e' : p.type === 'medkit' ? '#ef4444' : '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(p.x, p.y + yOff, p.radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    const py = p.y + Math.sin(p.bob) * 4;
+    ctx.save();
+    ctx.translate(p.x, py);
+
+    if (p.type === 'battery') {
+      // Amber/Yellow Battery with terminal & charge bars
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.18)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-7, -8, 14, 18);
+      ctx.strokeRect(-7, -8, 14, 18);
+      // Top terminal
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-3, -11, 6, 3);
+      // Charge bars
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-4, -4, 8, 3);
+      ctx.fillRect(-4, 2, 8, 3);
+    } else if (p.type === 'energy') {
+      // Cyan Energy Cell (glowing diamond + core)
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 12);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Orange Repair Part (gear/wrench cross)
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.2)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fb923c';
+      ctx.strokeStyle = '#fed7aa';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-2, -6, 4, 12);
+      ctx.fillRect(-6, -2, 12, 4);
+    }
+
+    ctx.restore();
   }
 
   // Player bullets
