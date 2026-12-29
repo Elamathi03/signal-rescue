@@ -10,6 +10,9 @@ const signalBar = document.getElementById('signal-bar');
 const signalText = document.getElementById('signal-text');
 const waveText = document.getElementById('wave-text');
 const scoreText = document.getElementById('score-text');
+const invBatteryText = document.getElementById('inv-battery');
+const invEnergyText = document.getElementById('inv-energy');
+const invRepairText = document.getElementById('inv-repair');
 
 const startScreen = document.getElementById('start-screen');
 const controlsScreen = document.getElementById('controls-screen');
@@ -59,8 +62,11 @@ window.addEventListener('keydown', (e) => {
   if (k === 'p' && (gameState === 'playing' || gameState === 'paused')) {
     togglePause();
   }
-  if ((k === 'shift' || k === ' ') && gameState === 'playing') {
+  if (k === 'shift' && gameState === 'playing') {
     tryDash();
+  }
+  if (k === ' ' && gameState === 'playing') {
+    collectNearbyMaterials();
   }
   if (k === 'e' && gameState === 'playing') {
     tryRestoreSignal();
@@ -109,6 +115,8 @@ let particles = [];
 let stars = [];
 
 let spawnTimer = 0;
+let inventory = { battery: 0, energy: 0, repair: 0 };
+const COLLECT_RADIUS = 65;
 let coreTimer = 0;
 let waveTimer = 0;
 let towerInteractCooldown = 0;
@@ -159,7 +167,7 @@ function resetGame() {
   wave = 1;
   signalProgress = 75;
   screenShake = 0;
-  spawnTimer = 1.0;
+  inventory = { battery: 0, energy: 0, repair: 0 };
   coreTimer = 3.0;
   waveTimer = 25;
 
@@ -210,6 +218,32 @@ function endGame(victory, reason = '') {
   finalScore.textContent = Math.floor(score);
   finalWave.textContent = wave;
   finalSignal.textContent = `${Math.floor(signalProgress)}%`;
+}
+
+function collectNearbyMaterials() {
+  let collected = false;
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const p = pickups[i];
+    if (Math.hypot(p.x - player.x, p.y - player.y) <= COLLECT_RADIUS) {
+      inventory[p.type] = (inventory[p.type] || 0) + 1;
+      if (p.type === 'battery') {
+        signalProgress = Math.min(100, signalProgress + 12);
+        score += 80;
+        spawnParticles(p.x, p.y, '#facc15', 14, 150);
+      } else if (p.type === 'repair') {
+        player.hp = Math.min(player.maxHp, player.hp + 25);
+        score += 60;
+        spawnParticles(p.x, p.y, '#fb923c', 12, 130);
+      } else if (p.type === 'energy') {
+        player.overdrive = 6;
+        score += 60;
+        spawnParticles(p.x, p.y, '#38bdf8', 14, 150);
+      }
+      pickups.splice(i, 1);
+      collected = true;
+    }
+  }
+  if (collected) updateHUD();
 }
 
 function tryRestoreSignal() {
@@ -539,29 +573,12 @@ function update(dt) {
     }
   }
 
-  // Update pickups
+  // Update pickups (bobbing & lifetime; collected by pressing Space)
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i];
     p.bob += dt * 4;
     p.life -= dt;
     if (p.life <= 0) {
-      pickups.splice(i, 1);
-      continue;
-    }
-    if (Math.hypot(p.x - player.x, p.y - player.y) < player.radius + p.radius + 6) {
-      if (p.type === 'battery') {
-        signalProgress = Math.min(100, signalProgress + 12);
-        score += 80;
-        spawnParticles(p.x, p.y, '#facc15', 14, 150);
-      } else if (p.type === 'repair') {
-        player.hp = Math.min(player.maxHp, player.hp + 25);
-        score += 60;
-        spawnParticles(p.x, p.y, '#fb923c', 12, 130);
-      } else if (p.type === 'energy') {
-        player.overdrive = 6;
-        score += 60;
-        spawnParticles(p.x, p.y, '#38bdf8', 14, 150);
-      }
       pickups.splice(i, 1);
     }
   }
@@ -603,6 +620,9 @@ function updateHUD() {
 
   waveText.textContent = wave;
   scoreText.textContent = Math.floor(score);
+  invBatteryText.textContent = inventory.battery;
+  invEnergyText.textContent = inventory.energy;
+  invRepairText.textContent = inventory.repair;
 }
 
 function draw() {
