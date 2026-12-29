@@ -497,6 +497,11 @@ function update(dt) {
   // Signal strength gradually decreases while gameplay is active
   signalProgress = Math.max(0, signalProgress - dt * 1.8);
 
+  // Award points for maintaining signal strength
+  if (signalProgress > 0) {
+    score += dt * (signalProgress >= 50 ? 10 : 5);
+  }
+
   // Beacon charging when player is inside beacon radius
   const distToBeacon = Math.hypot(player.x - BEACON_POS.x, player.y - BEACON_POS.y);
   if (distToBeacon <= BEACON_RADIUS) {
