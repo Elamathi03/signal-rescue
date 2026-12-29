@@ -314,12 +314,35 @@ function spawnEnemy() {
   }
 }
 
+const TOWER_SAFE_RADIUS = 90;
+const PICKUP_MARGIN = 60;
+
+function getValidPickupPosition(x, y) {
+  let px = typeof x === 'number' ? x : PICKUP_MARGIN + Math.random() * (WORLD_SIZE - PICKUP_MARGIN * 2);
+  let py = typeof y === 'number' ? y : PICKUP_MARGIN + Math.random() * (WORLD_SIZE - PICKUP_MARGIN * 2);
+
+  px = Math.max(PICKUP_MARGIN, Math.min(WORLD_SIZE - PICKUP_MARGIN, px));
+  py = Math.max(PICKUP_MARGIN, Math.min(WORLD_SIZE - PICKUP_MARGIN, py));
+
+  const dx = px - BEACON_POS.x;
+  const dy = py - BEACON_POS.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < TOWER_SAFE_RADIUS) {
+    const angle = dist > 0.001 ? Math.atan2(dy, dx) : Math.random() * Math.PI * 2;
+    px = BEACON_POS.x + Math.cos(angle) * TOWER_SAFE_RADIUS;
+    py = BEACON_POS.y + Math.sin(angle) * TOWER_SAFE_RADIUS;
+  }
+
+  return { x: px, y: py };
+}
+
 function spawnPickup(x, y, forcedType = null) {
   const types = ['battery', 'battery', 'energy', 'repair'];
   const type = forcedType || types[Math.floor(Math.random() * types.length)];
+  const pos = getValidPickupPosition(x, y);
   pickups.push({
-    x,
-    y,
+    x: pos.x,
+    y: pos.y,
     type,
     radius: 13,
     bob: Math.random() * Math.PI * 2,
