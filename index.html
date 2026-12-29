@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Signal Rescue — 2D Survival</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="stat-box">
+          <span class="label">HULL</span>
+          <div class="bar-bg"><div id="hp-bar" class="bar-fill hp"></div></div>
+          <span id="hp-text" class="value">100/100</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">DASH</span>
+          <div class="bar-bg"><div id="dash-bar" class="bar-fill dash"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="signal-box">
+          <span class="label">DISTRESS SIGNAL</span>
+          <div class="bar-bg signal-bg"><div id="signal-bar" class="bar-fill signal"></div></div>
+          <span id="signal-text" class="value">0%</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="score-box">
+          <div><span class="label">WAVE</span> <span id="wave-text" class="value">1</span></div>
+          <div><span class="label">SCORE</span> <span id="score-text" class="value">0</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="overlay">
+      <div class="panel">
+        <div class="badge">EMERGENCY BEACON // SECTOR 7</div>
+        <h1>SIGNAL RESCUE</h1>
+        <p class="subtitle">
+          Stay alive, collect <strong>Signal Cores</strong>, and defend the central
+          <strong>Rescue Beacon</strong> until the distress transmission reaches <strong>100%</strong>.
+        </p>
+        <div class="controls-grid">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows — Move</div>
+          <div><kbd>Mouse</kbd> — Aim &amp; Fire</div>
+          <div><kbd>Shift</kbd> / <kbd>Space</kbd> — Dash</div>
+          <div><kbd>P</kbd> — Pause</div>
+        </div>
+        <button id="start-btn" class="btn-primary">INITIATE TRANSMISSION</button>
+      </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="pause-screen" class="overlay hidden">
+      <div class="panel">
+        <h2>TRANSMISSION PAUSED</h2>
+        <p class="subtitle">Press <kbd>P</kbd> or click below to resume.</p>
+        <button id="resume-btn" class="btn-primary">RESUME</button>
+      </div>
+    </div>
+
+    <!-- Game Over / Victory Screen -->
+    <div id="end-screen" class="overlay hidden">
+      <div class="panel">
+        <div id="end-badge" class="badge">SIGNAL LOST</div>
+        <h2 id="end-title">MISSION FAILED</h2>
+        <p id="end-subtitle" class="subtitle"></p>
+        <div class="final-stats">
+          <div><span>Final Score</span><strong id="final-score">0</strong></div>
+          <div><span>Wave Reached</span><strong id="final-wave">1</strong></div>
+          <div><span>Signal Sent</span><strong id="final-signal">0%</strong></div>
+        </div>
+        <button id="restart-btn" class="btn-primary">DEPLOY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

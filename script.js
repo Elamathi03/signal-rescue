@@ -1,0 +1,692 @@
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// UI Elements
+const hud = document.getElementById('hud');
+const hpBar = document.getElementById('hp-bar');
+const hpText = document.getElementById('hp-text');
+const dashBar = document.getElementById('dash-bar');
+const signalBar = document.getElementById('signal-bar');
+const signalText = document.getElementById('signal-text');
+const waveText = document.getElementById('wave-text');
+const scoreText = document.getElementById('score-text');
+
+const startScreen = document.getElementById('start-screen');
+const pauseScreen = document.getElementById('pause-screen');
+const endScreen = document.getElementById('end-screen');
+const endBadge = document.getElementById('end-badge');
+const endTitle = document.getElementById('end-title');
+const endSubtitle = document.getElementById('end-subtitle');
+const finalScore = document.getElementById('final-score');
+const finalWave = document.getElementById('final-wave');
+const finalSignal = document.getElementById('final-signal');
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('resume-btn').addEventListener('click', togglePause);
+document.getElementById('restart-btn').addEventListener('click', startGame);
+
+// World & Camera
+const WORLD_SIZE = 2400;
+const BEACON_POS = { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2 };
+const BEACON_RADIUS = 170;
+
+let width = 0;
+let height = 0;
+function resize() {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Input State
+const keys = {};
+const mouse = { x: width / 2, y: height / 2, down: false };
+
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === 'p' && (gameState === 'playing' || gameState === 'paused')) {
+    togglePause();
+  }
+  if ((k === 'shift' || k === ' ') && gameState === 'playing') {
+    tryDash();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keys[e.key.toLowerCase()] = false;
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+});
+
+canvas.addEventListener('mousedown', () => {
+  mouse.down = true;
+});
+
+window.addEventListener('mouseup', () => {
+  mouse.down = false;
+});
+
+// Game State
+let gameState = 'start'; // 'start' | 'playing' | 'paused' | 'ended'
+let lastTime = 0;
+let score = 0;
+let wave = 1;
+let signalProgress = 0; // 0 to 100
+let screenShake = 0;
+let beaconPulse = 0;
+
+let player;
+let bullets = [];
+let enemyBullets = [];
+let enemies = [];
+let pickups = [];
+let particles = [];
+let stars = [];
+
+let spawnTimer = 0;
+let coreTimer = 0;
+let waveTimer = 0;
+
+function initStars() {
+  stars = [];
+  for (let i = 0; i < 220; i++) {
+    stars.push({
+      x: Math.random() * WORLD_SIZE,
+      y: Math.random() * WORLD_SIZE,
+      r: Math.random() * 1.8 + 0.5,
+      alpha: Math.random() * 0.6 + 0.2,
+    });
+  }
+}
+
+function resetGame() {
+  player = {
+    x: BEACON_POS.x,
+    y: BEACON_POS.y + 80,
+    vx: 0,
+    vy: 0,
+    radius: 16,
+    speed: 270,
+    hp: 100,
+    maxHp: 100,
+    angle: 0,
+    fireCooldown: 0,
+    fireRate: 0.14,
+    dashCooldown: 0,
+    dashMaxCooldown: 2.2,
+    dashTime: 0,
+    dashDir: { x: 0, y: 0 },
+    invuln: 0,
+    overdrive: 0,
+  };
+
+  bullets = [];
+  enemyBullets = [];
+  enemies = [];
+  pickups = [];
+  particles = [];
+
+  score = 0;
+  wave = 1;
+  signalProgress = 0;
+  screenShake = 0;
+  spawnTimer = 1.0;
+  coreTimer = 3.0;
+  waveTimer = 25;
+
+  initStars();
+  updateHUD();
+}
+
+function startGame() {
+  resetGame();
+  gameState = 'playing';
+  startScreen.classList.add('hidden');
+  endScreen.classList.add('hidden');
+  pauseScreen.classList.add('hidden');
+  hud.classList.remove('hidden');
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
+}
+
+function togglePause() {
+  if (gameState === 'playing') {
+    gameState = 'paused';
+    pauseScreen.classList.remove('hidden');
+  } else if (gameState === 'paused') {
+    gameState = 'playing';
+    pauseScreen.classList.add('hidden');
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+  }
+}
+
+function endGame(victory) {
+  gameState = 'ended';
+  hud.classList.add('hidden');
+  endScreen.classList.remove('hidden');
+
+  if (victory) {
+    endBadge.textContent = 'RESCUE CONFIRMED';
+    endBadge.className = 'badge victory';
+    endTitle.textContent = 'SIGNAL TRANSMITTED';
+    endSubtitle.textContent = 'Extraction fleet locked onto your coordinates. You survived!';
+  } else {
+    endBadge.textContent = 'SIGNAL LOST';
+    endBadge.className = 'badge danger';
+    endTitle.textContent = 'HULL DESTROYED';
+    endSubtitle.textContent = 'The sector anomalies overwhelmed your suit before rescue arrived.';
+  }
+
+  finalScore.textContent = Math.floor(score);
+  finalWave.textContent = wave;
+  finalSignal.textContent = `${Math.floor(signalProgress)}%`;
+}
+
+function tryDash() {
+  if (player.dashCooldown > 0 || player.dashTime > 0) return;
+  let dx = 0;
+  let dy = 0;
+  if (keys['w'] || keys['arrowup']) dy -= 1;
+  if (keys['s'] || keys['arrowdown']) dy += 1;
+  if (keys['a'] || keys['arrowleft']) dx -= 1;
+  if (keys['d'] || keys['arrowright']) dx += 1;
+
+  if (dx === 0 && dy === 0) {
+    dx = Math.cos(player.angle);
+    dy = Math.sin(player.angle);
+  } else {
+    const len = Math.hypot(dx, dy);
+    dx /= len;
+    dy /= len;
+  }
+
+  player.dashDir = { x: dx, y: dy };
+  player.dashTime = 0.16;
+  player.dashCooldown = player.dashMaxCooldown;
+  player.invuln = 0.22;
+  spawnParticles(player.x, player.y, '#fbbf24', 12, 160);
+}
+
+function spawnParticles(x, y, color, count = 10, speed = 140) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = Math.random() * speed + 30;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * s,
+      vy: Math.sin(a) * s,
+      life: Math.random() * 0.35 + 0.2,
+      maxLife: 0.55,
+      color,
+      r: Math.random() * 3 + 1.5,
+    });
+  }
+}
+
+function spawnEnemy() {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = Math.max(width, height) * 0.65 + 120;
+  const x = Math.max(40, Math.min(WORLD_SIZE - 40, player.x + Math.cos(angle) * dist));
+  const y = Math.max(40, Math.min(WORLD_SIZE - 40, player.y + Math.sin(angle) * dist));
+
+  const roll = Math.random();
+  let type = 'chaser';
+  if (wave >= 2 && roll > 0.72) type = 'shooter';
+  if (wave >= 3 && roll > 0.9) type = 'heavy';
+
+  const scale = 1 + (wave - 1) * 0.12;
+  if (type === 'chaser') {
+    enemies.push({
+      x, y, type,
+      radius: 14,
+      speed: 135 + Math.random() * 35,
+      hp: 25 * scale,
+      maxHp: 25 * scale,
+      color: '#fb7185',
+      score: 25,
+      shootTimer: 0,
+    });
+  } else if (type === 'shooter') {
+    enemies.push({
+      x, y, type,
+      radius: 16,
+      speed: 95,
+      hp: 40 * scale,
+      maxHp: 40 * scale,
+      color: '#c084fc',
+      score: 45,
+      shootTimer: 1.5,
+    });
+  } else {
+    enemies.push({
+      x, y, type,
+      radius: 24,
+      speed: 70,
+      hp: 110 * scale,
+      maxHp: 110 * scale,
+      color: '#f97316',
+      score: 90,
+      shootTimer: 0,
+    });
+  }
+}
+
+function spawnPickup(x, y, forcedType = null) {
+  const types = ['core', 'core', 'medkit', 'overdrive'];
+  const type = forcedType || types[Math.floor(Math.random() * types.length)];
+  pickups.push({
+    x,
+    y,
+    type,
+    radius: 12,
+    bob: Math.random() * Math.PI * 2,
+    life: 20,
+  });
+}
+
+function update(dt) {
+  beaconPulse += dt * 2.5;
+  if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
+
+  // Wave progression
+  waveTimer -= dt;
+  if (waveTimer <= 0) {
+    wave += 1;
+    waveTimer = 25;
+  }
+
+  // Spawn enemies
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    const count = Math.min(3, 1 + Math.floor(wave / 3));
+    for (let i = 0; i < count; i++) spawnEnemy();
+    spawnTimer = Math.max(0.45, 1.8 - wave * 0.14);
+  }
+
+  // Spawn Signal Cores around the map
+  coreTimer -= dt;
+  if (coreTimer <= 0) {
+    const a = Math.random() * Math.PI * 2;
+    const d = 220 + Math.random() * 480;
+    const cx = Math.max(60, Math.min(WORLD_SIZE - 60, BEACON_POS.x + Math.cos(a) * d));
+    const cy = Math.max(60, Math.min(WORLD_SIZE - 60, BEACON_POS.y + Math.sin(a) * d));
+    spawnPickup(cx, cy, 'core');
+    coreTimer = 6.5;
+  }
+
+  // Player movement
+  if (player.invuln > 0) player.invuln -= dt;
+  if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+  if (player.overdrive > 0) player.overdrive -= dt;
+
+  if (player.dashTime > 0) {
+    player.dashTime -= dt;
+    player.x += player.dashDir.x * 760 * dt;
+    player.y += player.dashDir.y * 760 * dt;
+  } else {
+    let mx = 0;
+    let my = 0;
+    if (keys['w'] || keys['arrowup']) my -= 1;
+    if (keys['s'] || keys['arrowdown']) my += 1;
+    if (keys['a'] || keys['arrowleft']) mx -= 1;
+    if (keys['d'] || keys['arrowright']) mx += 1;
+    if (mx !== 0 || my !== 0) {
+      const len = Math.hypot(mx, my);
+      player.x += (mx / len) * player.speed * dt;
+      player.y += (my / len) * player.speed * dt;
+    }
+  }
+
+  player.x = Math.max(player.radius, Math.min(WORLD_SIZE - player.radius, player.x));
+  player.y = Math.max(player.radius, Math.min(WORLD_SIZE - player.radius, player.y));
+
+  // Aim toward mouse in world space
+  const camX = player.x - width / 2;
+  const camY = player.y - height / 2;
+  player.angle = Math.atan2(mouse.y + camY - player.y, mouse.x + camX - player.x);
+
+  // Shooting
+  if (player.fireCooldown > 0) player.fireCooldown -= dt;
+  const activeRate = player.overdrive > 0 ? player.fireRate * 0.45 : player.fireRate;
+  if (mouse.down && player.fireCooldown <= 0) {
+    player.fireCooldown = activeRate;
+    const speed = 680;
+    bullets.push({
+      x: player.x + Math.cos(player.angle) * 18,
+      y: player.y + Math.sin(player.angle) * 18,
+      vx: Math.cos(player.angle) * speed,
+      vy: Math.sin(player.angle) * speed,
+      life: 1.4,
+      damage: player.overdrive > 0 ? 22 : 16,
+    });
+  }
+
+  // Beacon charging when player is inside beacon radius
+  const distToBeacon = Math.hypot(player.x - BEACON_POS.x, player.y - BEACON_POS.y);
+  if (distToBeacon <= BEACON_RADIUS) {
+    signalProgress = Math.min(100, signalProgress + dt * 2.4);
+    score += dt * 10;
+  }
+
+  // Update player bullets
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.life -= dt;
+    if (b.life <= 0) {
+      bullets.splice(i, 1);
+      continue;
+    }
+
+    for (let j = enemies.length - 1; j >= 0; j--) {
+      const e = enemies[j];
+      if (Math.hypot(b.x - e.x, b.y - e.y) < e.radius + 5) {
+        e.hp -= b.damage;
+        spawnParticles(b.x, b.y, '#38bdf8', 4, 90);
+        bullets.splice(i, 1);
+        if (e.hp <= 0) {
+          score += e.score;
+          spawnParticles(e.x, e.y, e.color, 14, 170);
+          if (Math.random() < 0.22) spawnPickup(e.x, e.y);
+          enemies.splice(j, 1);
+        }
+        break;
+      }
+    }
+  }
+
+  // Update enemies
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    const dx = player.x - e.x;
+    const dy = player.y - e.y;
+    const dist = Math.hypot(dx, dy) || 1;
+
+    if (e.type === 'shooter' && dist < 300) {
+      e.shootTimer -= dt;
+      if (e.shootTimer <= 0) {
+        e.shootTimer = 2.0;
+        enemyBullets.push({
+          x: e.x,
+          y: e.y,
+          vx: (dx / dist) * 290,
+          vy: (dy / dist) * 290,
+          life: 2.5,
+        });
+      }
+    } else {
+      e.x += (dx / dist) * e.speed * dt;
+      e.y += (dy / dist) * e.speed * dt;
+    }
+
+    if (dist < e.radius + player.radius && player.invuln <= 0) {
+      damagePlayer(e.type === 'heavy' ? 22 : 12);
+    }
+  }
+
+  // Update enemy bullets
+  for (let i = enemyBullets.length - 1; i >= 0; i--) {
+    const b = enemyBullets[i];
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.life -= dt;
+    if (b.life <= 0) {
+      enemyBullets.splice(i, 1);
+      continue;
+    }
+    if (Math.hypot(b.x - player.x, b.y - player.y) < player.radius + 5 && player.invuln <= 0) {
+      damagePlayer(10);
+      enemyBullets.splice(i, 1);
+    }
+  }
+
+  // Update pickups
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const p = pickups[i];
+    p.bob += dt * 4;
+    p.life -= dt;
+    if (p.life <= 0) {
+      pickups.splice(i, 1);
+      continue;
+    }
+    if (Math.hypot(p.x - player.x, p.y - player.y) < player.radius + p.radius + 6) {
+      if (p.type === 'core') {
+        signalProgress = Math.min(100, signalProgress + 7);
+        score += 100;
+        spawnParticles(p.x, p.y, '#22c55e', 14, 150);
+      } else if (p.type === 'medkit') {
+        player.hp = Math.min(player.maxHp, player.hp + 25);
+        spawnParticles(p.x, p.y, '#ef4444', 12, 130);
+      } else if (p.type === 'overdrive') {
+        player.overdrive = 6;
+        spawnParticles(p.x, p.y, '#38bdf8', 14, 150);
+      }
+      pickups.splice(i, 1);
+    }
+  }
+
+  // Update particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+
+  updateHUD();
+
+  if (signalProgress >= 100) {
+    endGame(true);
+  } else if (player.hp <= 0) {
+    endGame(false);
+  }
+}
+
+function damagePlayer(amount) {
+  player.hp = Math.max(0, player.hp - amount);
+  player.invuln = 0.55;
+  screenShake = 10;
+  spawnParticles(player.x, player.y, '#ef4444', 14, 180);
+}
+
+function updateHUD() {
+  hpBar.style.width = `${(player.hp / player.maxHp) * 100}%`;
+  hpText.textContent = `${Math.ceil(player.hp)}/${player.maxHp}`;
+
+  const dashReady = 1 - player.dashCooldown / player.dashMaxCooldown;
+  dashBar.style.width = `${Math.max(0, Math.min(1, dashReady)) * 100}%`;
+
+  signalBar.style.width = `${signalProgress}%`;
+  signalText.textContent = `${Math.floor(signalProgress)}%`;
+
+  waveText.textContent = wave;
+  scoreText.textContent = Math.floor(score);
+}
+
+function draw() {
+  ctx.fillStyle = '#070b12';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.save();
+  const shakeX = (Math.random() - 0.5) * screenShake;
+  const shakeY = (Math.random() - 0.5) * screenShake;
+  const camX = player.x - width / 2 + shakeX;
+  const camY = player.y - height / 2 + shakeY;
+  ctx.translate(-camX, -camY);
+
+  // Stars
+  for (const s of stars) {
+    ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle grid
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
+  ctx.lineWidth = 1;
+  const step = 80;
+  const startX = Math.floor(camX / step) * step;
+  const startY = Math.floor(camY / step) * step;
+  for (let x = startX; x < camX + width + step; x += step) {
+    if (x < 0 || x > WORLD_SIZE) continue;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, WORLD_SIZE);
+    ctx.stroke();
+  }
+  for (let y = startY; y < camY + height + step; y += step) {
+    if (y < 0 || y > WORLD_SIZE) continue;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(WORLD_SIZE, y);
+    ctx.stroke();
+  }
+
+  // World border
+  ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+  // Rescue Beacon Zone
+  const pulseR = BEACON_RADIUS + Math.sin(beaconPulse) * 6;
+  ctx.fillStyle = 'rgba(34, 197, 94, 0.06)';
+  ctx.beginPath();
+  ctx.arc(BEACON_POS.x, BEACON_POS.y, pulseR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(34, 197, 94, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 8]);
+  ctx.beginPath();
+  ctx.arc(BEACON_POS.x, BEACON_POS.y, BEACON_RADIUS, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Beacon Tower
+  ctx.fillStyle = '#22c55e';
+  ctx.beginPath();
+  ctx.arc(BEACON_POS.x, BEACON_POS.y, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#86efac';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(BEACON_POS.x, BEACON_POS.y, 26 + Math.sin(beaconPulse * 2) * 4, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Pickups
+  for (const p of pickups) {
+    const yOff = Math.sin(p.bob) * 4;
+    ctx.fillStyle = p.type === 'core' ? '#22c55e' : p.type === 'medkit' ? '#ef4444' : '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y + yOff, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Player bullets
+  ctx.fillStyle = player.overdrive > 0 ? '#fde047' : '#38bdf8';
+  for (const b of bullets) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Enemy bullets
+  ctx.fillStyle = '#e879f9';
+  for (const b of enemyBullets) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Enemies
+  for (const e of enemies) {
+    ctx.fillStyle = e.color;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // HP bar above damaged enemies
+    if (e.hp < e.maxHp) {
+      const bw = e.radius * 2;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(e.x - bw / 2, e.y - e.radius - 10, bw, 4);
+      ctx.fillStyle = '#f87171';
+      ctx.fillRect(e.x - bw / 2, e.y - e.radius - 10, bw * (e.hp / e.maxHp), 4);
+    }
+  }
+
+  // Particles
+  for (const pt of particles) {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Player
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.rotate(player.angle);
+  if (player.invuln > 0 && Math.floor(player.invuln * 20) % 2 === 0) {
+    ctx.globalAlpha = 0.45;
+  }
+  ctx.fillStyle = player.overdrive > 0 ? '#fde047' : '#38bdf8';
+  ctx.beginPath();
+  ctx.moveTo(20, 0);
+  ctx.lineTo(-14, -12);
+  ctx.lineTo(-8, 0);
+  ctx.lineTo(-14, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+
+  // Beacon direction indicator when off-screen
+  const dx = BEACON_POS.x - player.x;
+  const dy = BEACON_POS.y - player.y;
+  if (Math.hypot(dx, dy) > Math.min(width, height) * 0.45) {
+    const a = Math.atan2(dy, dx);
+    const ix = width / 2 + Math.cos(a) * 110;
+    const iy = height / 2 + Math.sin(a) * 110;
+    ctx.save();
+    ctx.translate(ix, iy);
+    ctx.rotate(a);
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.lineTo(-6, -6);
+    ctx.lineTo(-6, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function loop(timestamp) {
+  if (gameState !== 'playing') return;
+  const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+  lastTime = timestamp;
+
+  update(dt);
+  draw();
+
+  if (gameState === 'playing') {
+    requestAnimationFrame(loop);
+  }
+}
