@@ -62,6 +62,9 @@ window.addEventListener('keydown', (e) => {
   if ((k === 'shift' || k === ' ') && gameState === 'playing') {
     tryDash();
   }
+  if (k === 'e' && gameState === 'playing') {
+    tryRestoreSignal();
+  }
 });
 
 window.addEventListener('keyup', (e) => {
@@ -108,6 +111,8 @@ let stars = [];
 let spawnTimer = 0;
 let coreTimer = 0;
 let waveTimer = 0;
+let towerInteractCooldown = 0;
+const TOWER_INTERACT_RADIUS = 95;
 
 function initStars() {
   stars = [];
@@ -205,6 +210,18 @@ function endGame(victory, reason = '') {
   finalScore.textContent = Math.floor(score);
   finalWave.textContent = wave;
   finalSignal.textContent = `${Math.floor(signalProgress)}%`;
+}
+
+function tryRestoreSignal() {
+  if (towerInteractCooldown > 0) return;
+  const dist = Math.hypot(player.x - BEACON_POS.x, player.y - BEACON_POS.y);
+  if (dist <= TOWER_INTERACT_RADIUS) {
+    signalProgress = Math.min(100, signalProgress + 20);
+    score += 50;
+    towerInteractCooldown = 1.2;
+    spawnParticles(BEACON_POS.x, BEACON_POS.y - 20, '#4ade80', 18, 170);
+    updateHUD();
+  }
 }
 
 function tryDash() {
@@ -313,6 +330,7 @@ function spawnPickup(x, y, forcedType = null) {
 function update(dt) {
   beaconPulse += dt * 2.5;
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
+  if (towerInteractCooldown > 0) towerInteractCooldown = Math.max(0, towerInteractCooldown - dt);
 
   // Wave progression
   waveTimer -= dt;
@@ -675,6 +693,27 @@ function draw() {
   ctx.beginPath();
   ctx.arc(bx, by - 28, 5, 0, Math.PI * 2);
   ctx.fill();
+
+  // Interaction indicator when player is nearby
+  const distToPlayer = Math.hypot(player.x - bx, player.y - by);
+  if (distToPlayer <= TOWER_INTERACT_RADIUS) {
+    const promptText = towerInteractCooldown > 0 ? 'RECHARGING...' : '[E] RESTORE SIGNAL';
+    ctx.font = 'bold 13px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    const textW = ctx.measureText(promptText).width + 20;
+    const py = by - 58 + Math.sin(beaconPulse * 2) * 3;
+
+    ctx.fillStyle = 'rgba(7, 11, 18, 0.85)';
+    ctx.strokeStyle = towerInteractCooldown > 0 ? '#64748b' : '#4ade80';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx - textW / 2, py - 14, textW, 24, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = towerInteractCooldown > 0 ? '#94a3b8' : '#86efac';
+    ctx.fillText(promptText, bx, py + 2);
+  }
 
   // Pickups
   for (const p of pickups) {
