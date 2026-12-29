@@ -44,6 +44,7 @@ document.getElementById('controls-back-btn').addEventListener('click', () => {
 document.getElementById('resume-btn').addEventListener('click', togglePause);
 document.getElementById('next-level-btn').addEventListener('click', startNextLevel);
 document.getElementById('restart-btn').addEventListener('click', startGame);
+document.getElementById('menu-btn').addEventListener('click', returnToMainMenu);
 
 // World & Camera (fixed logical canvas dimensions)
 const LOGICAL_WIDTH = 1280;
@@ -229,6 +230,19 @@ function startNextLevel() {
   gameState = 'playing';
   lastTime = performance.now();
   updateHUD();
+  requestAnimationFrame(loop);
+}
+
+function returnToMainMenu() {
+  resetGame();
+  gameState = 'start';
+  endScreen.classList.add('hidden');
+  levelCompleteScreen.classList.add('hidden');
+  pauseScreen.classList.add('hidden');
+  hud.classList.add('hidden');
+  trainingBanner.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  lastTime = performance.now();
   requestAnimationFrame(loop);
 }
 
