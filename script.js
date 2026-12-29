@@ -222,7 +222,7 @@ function initLevel2Obstacles() {
 
 function startNextLevel() {
   wave = 2;
-  waveTimer = 25;
+  waveTimer = 90;
   initLevel2Obstacles();
   levelCompleteScreen.classList.add('hidden');
   gameState = 'playing';
@@ -726,8 +726,8 @@ function updateHUD() {
   signalText.textContent = `${Math.floor(signalProgress)}%`;
 
   waveText.textContent = wave;
-  const displayTime = wave === 1 ? Math.max(0, waveTimer) : elapsedTime;
-  timerLabel.textContent = wave === 1 ? 'TRAINING' : 'TIME';
+  const displayTime = wave <= 2 ? Math.max(0, waveTimer) : elapsedTime;
+  timerLabel.textContent = wave === 1 ? 'TRAINING' : wave === 2 ? 'COUNTDOWN' : 'TIME';
   const mins = String(Math.floor(displayTime / 60)).padStart(2, '0');
   const secs = String(Math.floor(displayTime % 60)).padStart(2, '0');
   timerText.textContent = `${mins}:${secs}`;
