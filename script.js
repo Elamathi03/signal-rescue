@@ -9,6 +9,7 @@ const dashBar = document.getElementById('dash-bar');
 const signalBar = document.getElementById('signal-bar');
 const signalText = document.getElementById('signal-text');
 const waveText = document.getElementById('wave-text');
+const timerText = document.getElementById('timer-text');
 const scoreText = document.getElementById('score-text');
 const invBatteryText = document.getElementById('inv-battery');
 const invEnergyText = document.getElementById('inv-energy');
@@ -102,6 +103,7 @@ let gameState = 'start'; // 'start' | 'playing' | 'paused' | 'ended'
 let lastTime = 0;
 let score = 0;
 let wave = 1;
+let elapsedTime = 0;
 let signalProgress = 0; // 0 to 100
 let screenShake = 0;
 let beaconPulse = 0;
@@ -165,6 +167,7 @@ function resetGame() {
 
   score = 0;
   wave = 1;
+  elapsedTime = 0;
   signalProgress = 75;
   screenShake = 0;
   inventory = { battery: 0, energy: 0, repair: 0 };
@@ -389,6 +392,7 @@ function spawnPickup(x, y, forcedType = null) {
 }
 
 function update(dt) {
+  elapsedTime += dt;
   beaconPulse += dt * 2.5;
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
   if (towerInteractCooldown > 0) towerInteractCooldown = Math.max(0, towerInteractCooldown - dt);
@@ -628,6 +632,9 @@ function updateHUD() {
   signalText.textContent = `${Math.floor(signalProgress)}%`;
 
   waveText.textContent = wave;
+  const mins = String(Math.floor(elapsedTime / 60)).padStart(2, '0');
+  const secs = String(Math.floor(elapsedTime % 60)).padStart(2, '0');
+  timerText.textContent = `${mins}:${secs}`;
   scoreText.textContent = Math.floor(score);
   invBatteryText.textContent = inventory.battery;
   invEnergyText.textContent = inventory.energy;
