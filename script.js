@@ -20,6 +20,10 @@ const invRepairText = document.getElementById('inv-repair');
 const startScreen = document.getElementById('start-screen');
 const controlsScreen = document.getElementById('controls-screen');
 const pauseScreen = document.getElementById('pause-screen');
+const levelCompleteScreen = document.getElementById('level-complete-screen');
+const lcScore = document.getElementById('lc-score');
+const lcBattery = document.getElementById('lc-battery');
+const lcOther = document.getElementById('lc-other');
 const endScreen = document.getElementById('end-screen');
 const endBadge = document.getElementById('end-badge');
 const endTitle = document.getElementById('end-title');
@@ -38,6 +42,7 @@ document.getElementById('controls-back-btn').addEventListener('click', () => {
   startScreen.classList.remove('hidden');
 });
 document.getElementById('resume-btn').addEventListener('click', togglePause);
+document.getElementById('next-level-btn').addEventListener('click', startNextLevel);
 document.getElementById('restart-btn').addEventListener('click', startGame);
 
 // World & Camera (fixed logical canvas dimensions)
@@ -189,6 +194,16 @@ function startGame() {
   pauseScreen.classList.add('hidden');
   hud.classList.remove('hidden');
   lastTime = performance.now();
+  requestAnimationFrame(loop);
+}
+
+function startNextLevel() {
+  wave = 2;
+  waveTimer = 25;
+  levelCompleteScreen.classList.add('hidden');
+  gameState = 'playing';
+  lastTime = performance.now();
+  updateHUD();
   requestAnimationFrame(loop);
 }
 
@@ -403,10 +418,15 @@ function update(dt) {
   // Wave / Level progression
   const totalCollected = inventory.battery + inventory.energy + inventory.repair;
   if (wave === 1 && totalCollected >= LEVEL1_TARGET && signalProgress > 0) {
-    wave = 2;
-    waveTimer = 25;
     score += 150;
-    spawnParticles(player.x, player.y, '#4ade80', 24, 200);
+    gameState = 'level_complete';
+    trainingBanner.classList.add('hidden');
+    lcScore.textContent = Math.floor(score);
+    lcBattery.textContent = inventory.battery;
+    lcOther.textContent = `${inventory.energy} / ${inventory.repair}`;
+    levelCompleteScreen.classList.remove('hidden');
+    updateHUD();
+    return;
   } else {
     waveTimer -= dt;
     if (waveTimer <= 0) {
