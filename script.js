@@ -220,11 +220,15 @@ function endGame(victory, reason = '') {
   finalSignal.textContent = `${Math.floor(signalProgress)}%`;
 }
 
+function isCollidingCircle(ax, ay, ar, bx, by, br) {
+  return Math.hypot(ax - bx, ay - by) <= ar + br;
+}
+
 function collectNearbyMaterials() {
   let collected = false;
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i];
-    if (Math.hypot(p.x - player.x, p.y - player.y) <= COLLECT_RADIUS) {
+    if (isCollidingCircle(player.x, player.y, COLLECT_RADIUS, p.x, p.y, p.radius)) {
       inventory[p.type] = (inventory[p.type] || 0) + 1;
       if (p.type === 'battery') {
         signalProgress = Math.min(100, signalProgress + 12);
@@ -829,6 +833,14 @@ function draw() {
     }
 
     ctx.restore();
+
+    // Show [SPACE] prompt when player is within collection collision radius
+    if (isCollidingCircle(player.x, player.y, COLLECT_RADIUS, p.x, p.y, p.radius)) {
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText('[SPACE]', p.x, py - 18);
+    }
   }
 
   // Player bullets
@@ -931,6 +943,14 @@ function draw() {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
+
+    // Show [SPACE] prompt when player is within collection collision radius
+    if (isCollidingCircle(player.x, player.y, COLLECT_RADIUS, p.x, p.y, p.radius)) {
+      ctx.font = 'bold 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText('[SPACE]', p.x, py - 18);
+    }
   }
 }
 
